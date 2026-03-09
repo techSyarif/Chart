@@ -1,0 +1,2003 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ChartMind AI — Professional Chart Analyzer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&family=IBM+Plex+Mono:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+/* =====================================================
+   CHARTMIND AI v3 — Bloomberg Terminal × Cyberpunk
+   ===================================================== */
+:root {
+  /* Core Palette */
+  --void:    #020408;
+  --deep:    #060c14;
+  --base:    #0a1220;
+  --raised:  #0e1828;
+  --card:    #121f32;
+  --lift:    #172435;
+  --hover:   #1c2d40;
+
+  /* Borders */
+  --line:    #1a2e45;
+  --line2:   #1f3550;
+  --line3:   #243d5e;
+
+  /* Accent Colors */
+  --cyan:    #00e5ff;
+  --cyan2:   #00bcd4;
+  --cyan-bg: rgba(0,229,255,0.07);
+  --cyan-glow: 0 0 20px rgba(0,229,255,0.25), 0 0 60px rgba(0,229,255,0.1);
+
+  --amber:   #ffab00;
+  --amber2:  #ff8f00;
+  --amber-bg:rgba(255,171,0,0.08);
+
+  --emerald: #00e676;
+  --emerald2:#00c853;
+  --em-bg:   rgba(0,230,118,0.08);
+
+  --rose:    #ff1744;
+  --rose2:   #d50000;
+  --rose-bg: rgba(255,23,68,0.08);
+
+  --violet:  #d500f9;
+  --violet2: #aa00ff;
+
+  /* Text */
+  --t1: #e8f0fe;
+  --t2: #8fa8c8;
+  --t3: #4a6580;
+  --t4: #263548;
+
+  /* Fonts */
+  --sans: 'Outfit', sans-serif;
+  --mono: 'IBM Plex Mono', monospace;
+}
+
+*, *::before, *::after { margin:0; padding:0; box-sizing:border-box; }
+html, body { height:100%; overflow:hidden; }
+
+body {
+  font-family: var(--sans);
+  background: var(--void);
+  color: var(--t1);
+  cursor: default;
+}
+
+/* ── SCANLINE OVERLAY ── */
+body::before {
+  content:'';
+  position:fixed; inset:0; z-index:9999;
+  pointer-events:none;
+  background: repeating-linear-gradient(
+    0deg,
+    transparent,
+    transparent 2px,
+    rgba(0,0,0,0.03) 2px,
+    rgba(0,0,0,0.03) 4px
+  );
+}
+
+/* ── AMBIENT LIGHT ── */
+.ambient {
+  position:fixed; inset:0; z-index:0; pointer-events:none;
+  overflow:hidden;
+}
+.amb-1 {
+  position:absolute;
+  width:600px; height:400px;
+  top:-100px; left:-150px;
+  background: radial-gradient(ellipse, rgba(0,229,255,0.08) 0%, transparent 70%);
+  animation: ambFloat 12s ease-in-out infinite alternate;
+}
+.amb-2 {
+  position:absolute;
+  width:500px; height:500px;
+  bottom:-200px; right:-100px;
+  background: radial-gradient(ellipse, rgba(213,0,249,0.06) 0%, transparent 70%);
+  animation: ambFloat 15s ease-in-out infinite alternate-reverse;
+}
+.amb-3 {
+  position:absolute;
+  width:300px; height:300px;
+  top:40%; left:40%;
+  background: radial-gradient(ellipse, rgba(0,230,118,0.04) 0%, transparent 70%);
+  animation: ambFloat 18s ease-in-out infinite alternate;
+}
+@keyframes ambFloat {
+  from { transform:translate(0,0) scale(1); }
+  to   { transform:translate(30px,20px) scale(1.1); }
+}
+
+/* ── GRID LINES ── */
+.grid-bg {
+  position:fixed; inset:0; z-index:0; pointer-events:none;
+  background-image:
+    linear-gradient(rgba(0,229,255,0.015) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0,229,255,0.015) 1px, transparent 1px);
+  background-size: 60px 60px;
+}
+
+/* ── CORNER ACCENTS ── */
+.corner {
+  position:fixed; z-index:1; pointer-events:none;
+  width:40px; height:40px;
+}
+.corner-tl { top:8px; left:8px; border-top:1.5px solid var(--cyan); border-left:1.5px solid var(--cyan); opacity:0.4; }
+.corner-tr { top:8px; right:8px; border-top:1.5px solid var(--cyan); border-right:1.5px solid var(--cyan); opacity:0.4; }
+.corner-bl { bottom:8px; left:8px; border-bottom:1.5px solid var(--cyan); border-left:1.5px solid var(--cyan); opacity:0.4; }
+.corner-br { bottom:8px; right:8px; border-bottom:1.5px solid var(--cyan); border-right:1.5px solid var(--cyan); opacity:0.4; }
+
+/* =====================================================
+   HEADER
+   ===================================================== */
+header {
+  position:relative; z-index:100;
+  height:56px;
+  display:flex; align-items:center;
+  padding:0 20px;
+  border-bottom:1px solid var(--line);
+  background:rgba(2,4,8,0.95);
+  backdrop-filter:blur(30px);
+  gap:20px;
+}
+
+.brand {
+  display:flex; align-items:center; gap:10px;
+  flex-shrink:0;
+}
+.brand-logo {
+  position:relative;
+  width:34px; height:34px;
+  display:flex; align-items:center; justify-content:center;
+}
+.brand-logo-ring {
+  position:absolute; inset:0;
+  border-radius:8px;
+  background:conic-gradient(from 0deg, var(--cyan), var(--violet), var(--emerald), var(--cyan));
+  padding:1.5px;
+  animation:spinRing 8s linear infinite;
+}
+@keyframes spinRing { to { transform:rotate(360deg); } }
+.brand-logo-inner {
+  position:relative; z-index:1;
+  width:30px; height:30px;
+  background:var(--deep);
+  border-radius:7px;
+  display:flex; align-items:center; justify-content:center;
+  font-size:16px;
+}
+.brand-name {
+  font-size:1.05rem; font-weight:800; letter-spacing:-0.3px;
+  line-height:1;
+}
+.brand-name .glow { color:var(--cyan); text-shadow:0 0 20px rgba(0,229,255,0.6); }
+.brand-tag {
+  font-size:0.55rem; font-family:var(--mono);
+  color:var(--t3); letter-spacing:3px; text-transform:uppercase;
+  margin-top:1px;
+}
+
+.header-divider { width:1px; height:24px; background:var(--line2); flex-shrink:0; }
+
+/* Nav pills */
+.nav {
+  display:flex; gap:2px;
+  background:rgba(14,24,40,0.8);
+  border:1px solid var(--line);
+  border-radius:8px; padding:3px;
+}
+.nav-btn {
+  background:transparent; border:none;
+  color:var(--t3); padding:4px 14px;
+  border-radius:6px; font-family:var(--sans);
+  font-size:0.78rem; font-weight:600;
+  cursor:pointer; transition:all 0.2s;
+  letter-spacing:0.2px;
+}
+.nav-btn:hover { color:var(--t2); }
+.nav-btn.on {
+  background:linear-gradient(135deg, rgba(0,229,255,0.15), rgba(213,0,249,0.1));
+  color:var(--cyan);
+  box-shadow:inset 0 0 0 1px rgba(0,229,255,0.2);
+}
+
+.header-right { margin-left:auto; display:flex; align-items:center; gap:8px; }
+
+.hpill {
+  display:flex; align-items:center; gap:6px;
+  padding:4px 12px; border-radius:20px;
+  border:1px solid var(--line2);
+  font-size:0.7rem; font-family:var(--mono);
+  background:rgba(14,24,40,0.6);
+  color:var(--t2);
+  white-space:nowrap;
+}
+.hpill.live {
+  border-color:rgba(0,230,118,0.3);
+  color:var(--emerald);
+  background:rgba(0,230,118,0.06);
+}
+.pulse-dot {
+  width:6px; height:6px; border-radius:50%;
+  background:var(--emerald);
+  box-shadow:0 0 8px var(--emerald);
+  animation:pulseDot 2s ease-in-out infinite;
+}
+@keyframes pulseDot {
+  0%,100%{ transform:scale(1); opacity:1; }
+  50%{ transform:scale(0.7); opacity:0.5; }
+}
+
+/* Clock */
+#clock {
+  font-family:var(--mono); font-size:0.75rem;
+  color:var(--t3); letter-spacing:1px;
+}
+
+/* =====================================================
+   LAYOUT
+   ===================================================== */
+.app {
+  position:relative; z-index:1;
+  display:grid;
+  grid-template-columns:300px 1fr 285px;
+  height:calc(100vh - 56px);
+}
+
+/* =====================================================
+   LEFT SIDEBAR
+   ===================================================== */
+.sidebar-l {
+  border-right:1px solid var(--line);
+  display:flex; flex-direction:column;
+  overflow:hidden;
+  background:var(--deep);
+}
+
+.sb-section {
+  padding:14px 16px;
+  border-bottom:1px solid var(--line);
+}
+
+.sb-label {
+  display:flex; align-items:center; gap:8px;
+  font-size:0.6rem; font-family:var(--mono);
+  color:var(--t4); letter-spacing:3px; text-transform:uppercase;
+  margin-bottom:12px;
+}
+.sb-label::after { content:''; flex:1; height:1px; background:var(--line); }
+.sb-label-dot {
+  width:5px; height:5px; border-radius:50%;
+  background:var(--cyan); opacity:0.7;
+  flex-shrink:0;
+}
+
+/* ── UPLOAD ZONE ── */
+.upload-wrap { position:relative; }
+
+.upload-zone {
+  border:1px solid var(--line2);
+  border-radius:12px;
+  padding:22px 16px 18px;
+  text-align:center;
+  cursor:pointer;
+  transition:all 0.3s;
+  background:var(--base);
+  position:relative; overflow:hidden;
+}
+.upload-zone::before {
+  content:'';
+  position:absolute; inset:0;
+  background:linear-gradient(135deg, rgba(0,229,255,0.04), rgba(213,0,249,0.03));
+  opacity:0; transition:opacity 0.3s;
+}
+.upload-zone::after {
+  content:'';
+  position:absolute;
+  bottom:0; left:0; right:0; height:1px;
+  background:linear-gradient(90deg, transparent, var(--cyan), transparent);
+  opacity:0; transition:opacity 0.3s;
+  animation:scanline 3s linear infinite;
+}
+@keyframes scanline {
+  0% { transform:scaleX(0); transform-origin:left; }
+  50%{ transform:scaleX(1); transform-origin:left; }
+  51%{ transform:scaleX(1); transform-origin:right; }
+  100%{ transform:scaleX(0); transform-origin:right; }
+}
+.upload-zone:hover::before, .upload-zone.drag-over::before { opacity:1; }
+.upload-zone:hover::after, .upload-zone.drag-over::after { opacity:1; }
+.upload-zone:hover, .upload-zone.drag-over {
+  border-color:var(--cyan);
+  box-shadow:0 0 0 1px rgba(0,229,255,0.1), var(--cyan-glow);
+  transform:translateY(-1px);
+}
+.upload-zone.drag-over { background:rgba(0,229,255,0.06); }
+
+.uz-icon-wrap {
+  position:relative; display:inline-block; margin-bottom:10px;
+}
+.uz-icon { font-size:2.2rem; display:block; position:relative; z-index:1; }
+.uz-ring {
+  position:absolute; inset:-8px;
+  border-radius:50%;
+  border:1.5px solid rgba(0,229,255,0.2);
+  animation:uzRing 3s ease-in-out infinite;
+}
+.uz-ring-2 {
+  position:absolute; inset:-16px;
+  border-radius:50%;
+  border:1px solid rgba(0,229,255,0.08);
+  animation:uzRing 3s ease-in-out 0.5s infinite;
+}
+@keyframes uzRing {
+  0%,100%{ transform:scale(1); opacity:0.5; }
+  50%{ transform:scale(1.05); opacity:1; }
+}
+.uz-title { font-size:0.88rem; font-weight:700; margin-bottom:4px; }
+.uz-sub {
+  font-size:0.7rem; color:var(--t2); margin-bottom:6px; line-height:1.5;
+}
+.uz-hint {
+  display:inline-flex; align-items:center; gap:5px;
+  font-size:0.65rem; color:var(--t3); font-family:var(--mono);
+  margin-bottom:14px;
+}
+.kbd {
+  background:var(--lift); border:1px solid var(--line2);
+  padding:1px 6px; border-radius:4px;
+  font-size:0.6rem; color:var(--cyan);
+}
+.btn-upload {
+  display:inline-flex; align-items:center; gap:6px;
+  background:linear-gradient(135deg, rgba(0,229,255,0.9), rgba(0,188,212,0.9));
+  color:#000; padding:7px 18px;
+  border-radius:7px; border:none;
+  font-family:var(--sans); font-size:0.78rem; font-weight:700;
+  cursor:pointer; transition:all 0.2s; position:relative; z-index:1;
+}
+.btn-upload:hover { transform:translateY(-1px); box-shadow:var(--cyan-glow); }
+
+/* ── IMAGE PREVIEW ── */
+.img-preview-wrap {
+  display:none;
+  background:var(--base);
+  border:1px solid var(--line2);
+  border-radius:12px;
+  overflow:hidden;
+  position:relative;
+}
+.img-preview-wrap.show { display:block; }
+
+.img-preview-header {
+  display:flex; align-items:center; justify-content:space-between;
+  padding:8px 12px;
+  background:var(--raised);
+  border-bottom:1px solid var(--line);
+}
+.iph-info {
+  display:flex; align-items:center; gap:6px;
+  font-size:0.7rem; font-family:var(--mono); color:var(--t2);
+}
+.iph-dot { width:6px; height:6px; border-radius:50%; background:var(--emerald); }
+.iph-name {
+  max-width:140px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+  font-size:0.68rem; color:var(--t3);
+}
+
+.btn-remove {
+  display:inline-flex; align-items:center; gap:4px;
+  background:rgba(255,23,68,0.12); border:1px solid rgba(255,23,68,0.2);
+  color:var(--rose); padding:4px 10px;
+  border-radius:5px; font-family:var(--sans);
+  font-size:0.68rem; font-weight:600;
+  cursor:pointer; transition:all 0.2s;
+}
+.btn-remove:hover {
+  background:rgba(255,23,68,0.22);
+  border-color:rgba(255,23,68,0.4);
+  box-shadow:0 0 12px rgba(255,23,68,0.2);
+  transform:scale(1.02);
+}
+.btn-remove .rm-icon { font-size:0.8rem; }
+
+.img-preview-thumb {
+  width:100%; aspect-ratio:16/9; object-fit:cover; display:block;
+}
+.img-preview-footer {
+  display:flex; align-items:center; justify-content:space-between;
+  padding:6px 12px;
+  background:var(--raised);
+  border-top:1px solid var(--line);
+}
+.ipf-size { font-size:0.62rem; font-family:var(--mono); color:var(--t3); }
+.ipf-status {
+  display:flex; align-items:center; gap:4px;
+  font-size:0.62rem; font-family:var(--mono); color:var(--emerald);
+}
+.ipf-status-dot { width:5px; height:5px; border-radius:50%; background:var(--emerald); }
+
+.btn-change {
+  display:flex; align-items:center; gap:4px;
+  background:transparent; border:1px solid var(--line2);
+  color:var(--t2); padding:4px 10px;
+  border-radius:5px; font-family:var(--sans);
+  font-size:0.65rem; font-weight:600; cursor:pointer; transition:all 0.2s;
+  width:100%; justify-content:center; margin:8px 0 0;
+}
+.btn-change:hover { border-color:var(--cyan); color:var(--cyan); }
+
+/* ── FORM CONTROLS ── */
+.field { margin-bottom:10px; }
+.field-label {
+  font-size:0.62rem; font-family:var(--mono);
+  color:var(--t3); margin-bottom:5px;
+  display:flex; justify-content:space-between;
+  letter-spacing:0.5px;
+}
+.field-label span { color:var(--t4); }
+
+select, input[type=text] {
+  width:100%;
+  background:var(--raised);
+  border:1px solid var(--line2);
+  color:var(--t1); padding:7px 10px;
+  border-radius:7px; font-family:var(--sans);
+  font-size:0.8rem; outline:none;
+  transition:all 0.2s; cursor:pointer;
+  appearance:none;
+}
+select { background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%234a6580'/%3E%3C/svg%3E"); background-repeat:no-repeat; background-position:right 10px center; padding-right:28px; }
+select:focus, input[type=text]:focus { border-color:var(--cyan); box-shadow:0 0 0 2px rgba(0,229,255,0.08); }
+
+.tf-grid {
+  display:grid; grid-template-columns:repeat(7,1fr);
+  gap:3px;
+  background:var(--raised); border:1px solid var(--line);
+  border-radius:8px; padding:3px;
+}
+.tf-btn {
+  background:transparent; border:none; color:var(--t3);
+  padding:5px 0; border-radius:6px;
+  font-family:var(--mono); font-size:0.65rem;
+  cursor:pointer; transition:all 0.15s; text-align:center;
+}
+.tf-btn:hover:not(.on) { color:var(--t2); background:var(--hover); }
+.tf-btn.on {
+  background:rgba(0,229,255,0.12);
+  color:var(--cyan);
+  box-shadow:inset 0 0 0 1px rgba(0,229,255,0.2);
+}
+
+/* ── INDICATORS ── */
+.ind-grid { display:grid; grid-template-columns:1fr 1fr; gap:5px; }
+.ind-chip {
+  display:flex; align-items:center; gap:6px;
+  background:var(--raised); border:1px solid var(--line);
+  border-radius:7px; padding:6px 9px;
+  cursor:pointer; transition:all 0.15s;
+  font-size:0.72rem; user-select:none;
+}
+.ind-chip input { display:none; }
+.ind-dot {
+  width:7px; height:7px; border-radius:50%;
+  border:1.5px solid var(--line3);
+  transition:all 0.15s; flex-shrink:0;
+}
+.ind-chip:hover { border-color:var(--line3); }
+.ind-chip.on {
+  border-color:rgba(0,229,255,0.3);
+  background:rgba(0,229,255,0.07);
+  color:var(--cyan);
+}
+.ind-chip.on .ind-dot {
+  background:var(--cyan);
+  border-color:var(--cyan);
+  box-shadow:0 0 8px rgba(0,229,255,0.5);
+}
+
+/* ── HISTORY ── */
+.hist-list {
+  display:flex; flex-direction:column; gap:5px;
+  max-height:145px; overflow-y:auto;
+  scrollbar-width:thin; scrollbar-color:var(--line) transparent;
+}
+.hist-item {
+  display:flex; align-items:center; gap:8px;
+  padding:7px 8px; background:var(--raised);
+  border-radius:7px; cursor:pointer;
+  transition:all 0.15s; border:1px solid transparent;
+}
+.hist-item:hover { border-color:var(--line2); transform:translateX(2px); }
+.hist-thumb {
+  width:40px; height:28px; object-fit:cover;
+  border-radius:4px; flex-shrink:0;
+  border:1px solid var(--line);
+}
+.hist-body { flex:1; min-width:0; }
+.hist-sym { font-size:0.73rem; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.hist-meta { font-size:0.62rem; color:var(--t3); font-family:var(--mono); margin-top:1px; }
+.hist-sig {
+  font-size:0.6rem; font-weight:700;
+  padding:2px 7px; border-radius:4px;
+  font-family:var(--mono); flex-shrink:0;
+}
+.hs-buy  { background:var(--em-bg); color:var(--emerald); border:1px solid rgba(0,230,118,0.2); }
+.hs-sell { background:var(--rose-bg); color:var(--rose); border:1px solid rgba(255,23,68,0.2); }
+.hs-hold { background:var(--amber-bg); color:var(--amber); border:1px solid rgba(255,171,0,0.2); }
+
+/* =====================================================
+   CENTER COLUMN
+   ===================================================== */
+.center-col {
+  display:flex; flex-direction:column;
+  overflow:hidden; background:var(--void);
+}
+
+/* ── TOOLBAR ── */
+.toolbar {
+  display:flex; align-items:center; gap:7px;
+  padding:8px 16px;
+  border-bottom:1px solid var(--line);
+  background:rgba(6,12,20,0.95);
+  backdrop-filter:blur(10px);
+  flex-shrink:0;
+}
+
+.sym-pill {
+  display:flex; align-items:center; gap:7px;
+  background:var(--raised); border:1px solid var(--line2);
+  border-radius:7px; padding:4px 10px;
+  flex-shrink:0;
+}
+.sym-pill-label { font-size:0.58rem; font-family:var(--mono); color:var(--t4); letter-spacing:1px; }
+.sym-pill-val {
+  font-family:var(--mono); font-size:0.82rem;
+  font-weight:600; color:var(--cyan); min-width:80px;
+  outline:none; background:transparent; border:none;
+}
+.sym-pill-val::placeholder { color:var(--t4); }
+
+.tb-sep { width:1px; height:20px; background:var(--line); flex-shrink:0; }
+
+.tb-btn {
+  display:inline-flex; align-items:center; gap:4px;
+  background:var(--raised); border:1px solid var(--line2);
+  color:var(--t2); padding:5px 10px;
+  border-radius:6px; font-family:var(--sans);
+  font-size:0.72rem; font-weight:500;
+  cursor:pointer; transition:all 0.15s; white-space:nowrap;
+}
+.tb-btn:hover { border-color:var(--line3); color:var(--t1); }
+.tb-btn.accent { color:var(--cyan); border-color:rgba(0,229,255,0.2); background:rgba(0,229,255,0.05); }
+.tb-btn.accent:hover { background:rgba(0,229,255,0.1); }
+
+.tb-spacer { flex:1; }
+
+/* ── BIG ANALYZE BUTTON ── */
+.btn-analyze {
+  position:relative; display:inline-flex;
+  align-items:center; gap:8px;
+  padding:7px 22px; border-radius:8px;
+  font-family:var(--sans); font-size:0.82rem; font-weight:700;
+  cursor:pointer; border:none;
+  overflow:hidden; transition:all 0.2s;
+  flex-shrink:0;
+}
+.btn-analyze::before {
+  content:'';
+  position:absolute; inset:0;
+  background:linear-gradient(135deg, var(--cyan), var(--violet));
+  z-index:0;
+}
+.btn-analyze::after {
+  content:'';
+  position:absolute; inset:1px; border-radius:7px;
+  background:linear-gradient(135deg, rgba(0,229,255,0.9), rgba(213,0,249,0.8));
+  z-index:0; transition:all 0.2s;
+}
+.btn-analyze span { position:relative; z-index:1; color:#000; font-weight:800; }
+.btn-analyze:hover::after { opacity:0.85; }
+.btn-analyze:hover { transform:translateY(-1px); box-shadow:var(--cyan-glow); }
+.btn-analyze:disabled { opacity:0.35; cursor:not-allowed; transform:none; box-shadow:none; }
+.btn-analyze.busy span::after {
+  content:' ...';
+  animation:ellipsis 1.5s infinite;
+}
+@keyframes ellipsis {
+  0%{ content:' .'; }
+  33%{ content:' ..'; }
+  66%{ content:' ...'; }
+}
+
+/* ── CHART VIEW ── */
+.chart-view {
+  flex:1; position:relative;
+  display:flex; align-items:center; justify-content:center;
+  overflow:hidden; background:var(--void);
+}
+
+/* Empty state */
+.empty-state {
+  text-align:center; padding:2rem; animation:fadeIn 0.6s ease;
+}
+@keyframes fadeIn { from{opacity:0;transform:translateY(10px)} to{opacity:1;transform:none} }
+
+.es-visual {
+  position:relative; width:120px; height:120px;
+  margin:0 auto 20px;
+}
+.es-circle {
+  position:absolute; inset:0;
+  border:1px solid rgba(0,229,255,0.1);
+  border-radius:50%;
+  animation:esRotate 20s linear infinite;
+}
+.es-circle-2 {
+  position:absolute; inset:10px;
+  border:1px solid rgba(213,0,249,0.08);
+  border-radius:50%;
+  animation:esRotate 15s linear infinite reverse;
+}
+.es-circle-3 {
+  position:absolute; inset:20px;
+  border-top:1.5px solid rgba(0,229,255,0.3);
+  border-right:1.5px solid transparent;
+  border-bottom:1.5px solid transparent;
+  border-left:1.5px solid transparent;
+  border-radius:50%;
+  animation:esRotate 3s linear infinite;
+}
+@keyframes esRotate { to { transform:rotate(360deg); } }
+.es-icon {
+  position:absolute; inset:0;
+  display:flex; align-items:center; justify-content:center;
+  font-size:2.5rem;
+}
+.es-title {
+  font-size:1.2rem; font-weight:800; letter-spacing:-0.3px;
+  margin-bottom:6px; color:var(--t2);
+}
+.es-sub {
+  font-size:0.78rem; color:var(--t3); max-width:260px;
+  margin:0 auto 16px; line-height:1.6;
+}
+.es-pills {
+  display:flex; gap:6px; justify-content:center; flex-wrap:wrap;
+}
+.es-pill {
+  display:inline-flex; align-items:center; gap:5px;
+  padding:5px 12px; border-radius:20px;
+  border:1px solid var(--line2); background:var(--raised);
+  font-size:0.68rem; color:var(--t2); font-family:var(--mono);
+}
+.es-pill .ep-k {
+  background:var(--hover); border:1px solid var(--line3);
+  padding:1px 6px; border-radius:3px;
+  font-size:0.62rem; color:var(--cyan);
+}
+
+/* Chart image */
+#chartImg {
+  max-width:100%; max-height:100%;
+  object-fit:contain; display:none;
+  border-radius:4px;
+  transform-origin:center;
+  transition:transform 0.2s;
+  animation:imgReveal 0.4s ease;
+}
+@keyframes imgReveal {
+  from{ opacity:0; transform:scale(0.97); }
+  to{ opacity:1; transform:scale(1); }
+}
+
+/* Zoom badge */
+.zoom-badge {
+  position:absolute; bottom:12px; left:50%;
+  transform:translateX(-50%);
+  background:rgba(2,4,8,0.85);
+  border:1px solid var(--line2);
+  padding:3px 10px; border-radius:20px;
+  font-size:0.65rem; font-family:var(--mono);
+  color:var(--t3); pointer-events:none;
+  opacity:0; transition:opacity 0.3s;
+}
+.zoom-badge.show { opacity:1; }
+
+/* ── RESULT PANEL ── */
+.result-panel {
+  height:265px; flex-shrink:0;
+  border-top:1px solid var(--line);
+  background:var(--deep);
+  display:flex; flex-direction:column; overflow:hidden;
+}
+
+.rt-tabs {
+  display:flex; align-items:center;
+  border-bottom:1px solid var(--line);
+  padding:0 12px; gap:1px; flex-shrink:0;
+  background:rgba(6,12,20,0.6);
+}
+.rt-tab {
+  padding:9px 13px; font-size:0.73rem; font-weight:600;
+  color:var(--t3); cursor:pointer;
+  border-bottom:2px solid transparent;
+  transition:all 0.15s; white-space:nowrap;
+  letter-spacing:0.2px;
+}
+.rt-tab:hover:not(.on) { color:var(--t2); }
+.rt-tab.on { color:var(--cyan); border-bottom-color:var(--cyan); }
+
+.rt-tab-spacer { flex:1; }
+
+.progress-wrap {
+  padding:0 14px 10px;
+  display:none;
+  animation:slideDown 0.3s ease;
+}
+@keyframes slideDown { from{opacity:0;transform:translateY(-5px)} to{opacity:1;transform:none} }
+.pw-row {
+  display:flex; justify-content:space-between;
+  font-size:0.65rem; font-family:var(--mono);
+  color:var(--t2); margin-bottom:5px;
+}
+.pw-track { height:2px; background:var(--line); border-radius:1px; overflow:hidden; }
+.pw-fill {
+  height:100%; width:0%;
+  background:linear-gradient(90deg, var(--violet), var(--cyan));
+  border-radius:1px; transition:width 0.4s ease;
+  position:relative;
+}
+.pw-fill::after {
+  content:''; position:absolute;
+  right:0; top:-2px;
+  width:4px; height:6px; border-radius:2px;
+  background:var(--cyan);
+  box-shadow:0 0 8px var(--cyan);
+}
+
+.rt-content {
+  flex:1; overflow-y:auto; padding:12px 16px;
+  scrollbar-width:thin; scrollbar-color:var(--line) transparent;
+  display:none;
+}
+.rt-content.on { display:block; }
+
+/* empty result */
+.rt-empty {
+  height:100%; display:flex; flex-direction:column;
+  align-items:center; justify-content:center;
+  color:var(--t4); font-size:0.75rem; gap:5px;
+}
+.rt-empty-icon { font-size:1.8rem; opacity:0.4; }
+
+/* result text */
+.rtext { font-family:var(--mono); font-size:0.76rem; line-height:1.75; color:var(--t2); }
+.rtext .cyan { color:var(--cyan); }
+.rtext .green { color:var(--emerald); }
+.rtext .red { color:var(--rose); }
+.rtext .amber { color:var(--amber); }
+.rtext .violet { color:var(--violet); }
+.rtext h5 {
+  font-family:var(--mono); font-size:0.6rem;
+  color:var(--t4); letter-spacing:3px;
+  text-transform:uppercase; margin:12px 0 7px;
+}
+.rtext h5 .bar {
+  display:inline-block; width:16px; height:1.5px;
+  background:linear-gradient(90deg, var(--cyan), transparent);
+  vertical-align:middle; margin-right:6px;
+}
+.rtext p { margin-bottom:6px; }
+
+/* info rows */
+.irow {
+  display:flex; justify-content:space-between; align-items:center;
+  padding:5px 9px; background:var(--raised);
+  border:1px solid var(--line); border-radius:6px;
+  margin-bottom:4px;
+}
+.irow-l { font-size:0.68rem; color:var(--t2); font-family:var(--mono); }
+.irow-v { font-size:0.73rem; font-weight:700; font-family:var(--mono); }
+
+.outlook-cards {
+  display:grid; grid-template-columns:1fr 1fr 1fr;
+  gap:6px; margin-top:8px;
+}
+.oc {
+  background:var(--raised); border:1px solid var(--line);
+  border-radius:7px; padding:9px;
+}
+.oc-per {
+  font-size:0.58rem; font-family:var(--mono);
+  color:var(--t4); letter-spacing:2px;
+  text-transform:uppercase; margin-bottom:4px;
+}
+.oc-txt { font-size:0.68rem; color:var(--t2); line-height:1.4; }
+
+/* loading inline */
+.ldots { display:inline-flex; gap:3px; align-items:center; }
+.ldots i {
+  width:5px; height:5px; border-radius:50%;
+  background:var(--cyan);
+  animation:ldot 1.2s ease-in-out infinite;
+  display:inline-block; font-style:normal;
+}
+.ldots i:nth-child(2){ animation-delay:0.15s; }
+.ldots i:nth-child(3){ animation-delay:0.3s; }
+@keyframes ldot { 0%,80%,100%{transform:scale(0.5);opacity:0.25} 40%{transform:scale(1);opacity:1} }
+
+/* =====================================================
+   RIGHT SIDEBAR
+   ===================================================== */
+.sidebar-r {
+  border-left:1px solid var(--line);
+  display:flex; flex-direction:column;
+  overflow-y:auto; overflow-x:hidden;
+  background:var(--deep);
+  scrollbar-width:thin; scrollbar-color:var(--line) transparent;
+}
+
+/* ── SIGNAL CARD ── */
+.sig-card {
+  margin:12px; border-radius:12px;
+  background:var(--card); border:1px solid var(--line);
+  padding:14px; position:relative; overflow:hidden;
+}
+.sig-card-glow {
+  position:absolute; inset:0; pointer-events:none;
+  opacity:0; transition:opacity 0.5s;
+  border-radius:12px;
+}
+.sig-card.buy .sig-card-glow  { background:radial-gradient(ellipse at 50% 0%, rgba(0,230,118,0.12), transparent 70%); opacity:1; }
+.sig-card.sell .sig-card-glow { background:radial-gradient(ellipse at 50% 0%, rgba(255,23,68,0.12), transparent 70%); opacity:1; }
+.sig-card.hold .sig-card-glow { background:radial-gradient(ellipse at 50% 0%, rgba(255,171,0,0.1), transparent 70%); opacity:1; }
+
+.sig-card-line {
+  position:absolute; top:0; left:0; right:0; height:2px;
+  background:linear-gradient(90deg, var(--violet), var(--cyan));
+  transition:all 0.5s;
+}
+.sig-card.buy  .sig-card-line { background:linear-gradient(90deg, var(--emerald), #00e5ff); }
+.sig-card.sell .sig-card-line { background:linear-gradient(90deg, var(--rose), #ff6d00); }
+.sig-card.hold .sig-card-line { background:linear-gradient(90deg, var(--amber), var(--amber2)); }
+
+.sc-top {
+  display:flex; justify-content:space-between; align-items:center;
+  margin-bottom:14px; position:relative; z-index:1;
+}
+.sc-lbl { font-size:0.58rem; font-family:var(--mono); color:var(--t4); letter-spacing:3px; }
+
+.sig-badge {
+  font-size:1rem; font-weight:900; font-family:var(--mono);
+  padding:4px 16px; border-radius:6px; letter-spacing:2px;
+  transition:all 0.4s;
+}
+.sb-n    { background:var(--raised); color:var(--t2); border:1px solid var(--line3); }
+.sb-buy  { background:var(--em-bg); color:var(--emerald); border:1px solid rgba(0,230,118,0.3); box-shadow:0 0 20px rgba(0,230,118,0.15); }
+.sb-sell { background:var(--rose-bg); color:var(--rose); border:1px solid rgba(255,23,68,0.3); box-shadow:0 0 20px rgba(255,23,68,0.15); }
+.sb-hold { background:var(--amber-bg); color:var(--amber); border:1px solid rgba(255,171,0,0.3); box-shadow:0 0 20px rgba(255,171,0,0.12); }
+
+/* confidence */
+.conf-row { margin-bottom:12px; position:relative; z-index:1; }
+.conf-head {
+  display:flex; justify-content:space-between;
+  font-size:0.65rem; font-family:var(--mono); color:var(--t3);
+  margin-bottom:5px;
+}
+.conf-val { color:var(--cyan) !important; font-weight:600; }
+.conf-track { height:4px; background:var(--line); border-radius:2px; overflow:visible; position:relative; }
+.conf-fill {
+  height:100%; width:0%; border-radius:2px;
+  background:linear-gradient(90deg, var(--violet), var(--cyan));
+  transition:width 1.4s cubic-bezier(0.4,0,0.2,1);
+  position:relative;
+}
+.conf-fill::after {
+  content:''; position:absolute; right:-2px; top:-3px;
+  width:10px; height:10px; border-radius:50%;
+  background:var(--cyan);
+  box-shadow:0 0 10px var(--cyan);
+  opacity:0; transition:opacity 0.5s 0.8s;
+}
+.conf-fill.ready::after { opacity:1; }
+
+/* price grid */
+.price-grid {
+  display:flex; flex-direction:column; gap:5px;
+  margin-bottom:12px; position:relative; z-index:1;
+}
+.pg-row {
+  display:flex; justify-content:space-between; align-items:center;
+  padding:6px 10px; background:var(--raised);
+  border:1px solid var(--line); border-radius:7px;
+  transition:border-color 0.2s;
+}
+.pg-row:hover { border-color:var(--line2); }
+.pg-lbl { font-size:0.65rem; font-family:var(--mono); color:var(--t2); }
+.pg-val { font-size:0.78rem; font-weight:700; font-family:var(--mono); }
+.cv-entry { color:var(--cyan); }
+.cv-tp    { color:var(--emerald); }
+.cv-sl    { color:var(--rose); }
+.cv-rr    { color:var(--amber); }
+
+/* metrics */
+.metrics-grid {
+  display:grid; grid-template-columns:1fr 1fr;
+  gap:6px; margin:0 12px 10px;
+}
+.mc {
+  background:var(--card); border:1px solid var(--line);
+  border-radius:9px; padding:10px 11px;
+  position:relative; overflow:hidden;
+}
+.mc::before {
+  content:''; position:absolute;
+  bottom:0; left:0; right:0; height:1px;
+  background:linear-gradient(90deg, var(--line), transparent);
+}
+.mc-name {
+  font-size:0.57rem; font-family:var(--mono);
+  color:var(--t4); letter-spacing:2px; text-transform:uppercase;
+  margin-bottom:5px;
+}
+.mc-val {
+  font-size:0.95rem; font-weight:800;
+  font-family:var(--mono); letter-spacing:-0.5px;
+}
+.mc-val.bull { color:var(--emerald); }
+.mc-val.bear { color:var(--rose); }
+.mc-val.warn { color:var(--amber); }
+.mc-val.info { color:var(--cyan); }
+.mc-val.viol { color:var(--violet); }
+
+/* patterns */
+.side-sec { margin:0 12px 10px; }
+.ssec-title {
+  display:flex; align-items:center; gap:7px;
+  font-size:0.58rem; font-family:var(--mono);
+  color:var(--t4); letter-spacing:3px; text-transform:uppercase;
+  margin-bottom:8px;
+}
+.ssec-title::after { content:''; flex:1; height:1px; background:var(--line); }
+
+.pat-list { display:flex; flex-direction:column; gap:4px; }
+.pat-item {
+  display:flex; align-items:center; gap:7px;
+  padding:6px 9px; background:var(--card);
+  border:1px solid var(--line); border-radius:7px;
+  font-size:0.72rem; transition:border-color 0.15s;
+}
+.pat-item:hover { border-color:var(--line2); }
+.pat-ico { font-size:0.9rem; }
+.pat-name { flex:1; color:var(--t1); font-weight:600; font-size:0.7rem; }
+.pat-type {
+  font-size:0.58rem; font-weight:700; padding:2px 7px;
+  border-radius:4px; font-family:var(--mono);
+}
+.pt-bull { background:var(--em-bg); color:var(--emerald); }
+.pt-bear { background:var(--rose-bg); color:var(--rose); }
+.pt-neut { background:var(--amber-bg); color:var(--amber); }
+
+/* risk gauge */
+.risk-box {
+  margin:0 12px 10px;
+  background:var(--card); border:1px solid var(--line);
+  border-radius:9px; padding:11px;
+}
+.rb-label { text-align:center; font-size:0.7rem; font-family:var(--mono); color:var(--t3); margin-bottom:7px; }
+.rb-track { height:4px; background:var(--line); border-radius:2px; overflow:hidden; margin-bottom:5px; }
+.rb-fill {
+  height:100%; width:0%; border-radius:2px;
+  background:linear-gradient(90deg, var(--emerald) 0%, var(--amber) 50%, var(--rose) 100%);
+  transition:width 1.4s cubic-bezier(0.4,0,0.2,1);
+}
+.rb-scale {
+  display:flex; justify-content:space-between;
+  font-size:0.57rem; font-family:var(--mono); color:var(--t4);
+}
+
+/* S/R */
+.sr-grid {
+  display:grid; grid-template-columns:1fr 1fr;
+  gap:6px; margin:0 12px 10px;
+}
+.sr-box {
+  background:var(--card); border:1px solid var(--line);
+  border-radius:8px; padding:9px;
+}
+.sr-title {
+  font-size:0.57rem; font-family:var(--mono);
+  letter-spacing:2px; text-transform:uppercase;
+  margin-bottom:6px;
+}
+.sr-title.sup { color:var(--emerald); }
+.sr-title.res { color:var(--rose); }
+.sr-levels { display:flex; flex-direction:column; gap:3px; }
+.sr-lev { font-size:0.7rem; font-family:var(--mono); color:var(--t2); }
+
+/* Disclaimer */
+.disc-box {
+  margin:0 12px 16px;
+  padding:8px 10px;
+  background:rgba(255,23,68,0.04);
+  border:1px solid rgba(255,23,68,0.1);
+  border-radius:7px;
+  font-size:0.62rem; font-family:var(--mono);
+  color:var(--t4); line-height:1.5;
+}
+
+/* =====================================================
+   TOAST
+   ===================================================== */
+#toasts {
+  position:fixed; bottom:16px; right:16px;
+  z-index:99999; display:flex; flex-direction:column; gap:6px;
+}
+.toast {
+  display:flex; align-items:center; gap:9px;
+  background:var(--card);
+  border:1px solid var(--line2);
+  border-radius:9px; padding:10px 16px;
+  font-size:0.78rem; max-width:310px;
+  box-shadow:0 12px 40px rgba(0,0,0,0.6), 0 0 0 1px rgba(255,255,255,0.03);
+  animation:toastIn 0.3s cubic-bezier(0.34,1.56,0.64,1);
+}
+@keyframes toastIn {
+  from{ opacity:0; transform:translateY(10px) scale(0.93); }
+  to{   opacity:1; transform:translateY(0) scale(1); }
+}
+.toast.success { border-color:rgba(0,230,118,0.3); }
+.toast.error   { border-color:rgba(255,23,68,0.3); }
+.toast-icon { font-size:1.1rem; flex-shrink:0; }
+.toast-msg { color:var(--t1); }
+
+/* =====================================================
+   SCROLLBAR
+   ===================================================== */
+::-webkit-scrollbar { width:3px; height:3px; }
+::-webkit-scrollbar-track { background:transparent; }
+::-webkit-scrollbar-thumb { background:var(--line); border-radius:2px; }
+</style>
+</head>
+<body>
+
+<!-- Decorative Elements -->
+<div class="ambient">
+  <div class="amb-1"></div>
+  <div class="amb-2"></div>
+  <div class="amb-3"></div>
+</div>
+<div class="grid-bg"></div>
+<div class="corner corner-tl"></div>
+<div class="corner corner-tr"></div>
+<div class="corner corner-bl"></div>
+<div class="corner corner-br"></div>
+
+<!-- ══════════ HEADER ══════════ -->
+<header>
+  <div class="brand">
+    <div class="brand-logo">
+      <div class="brand-logo-ring"></div>
+      <div class="brand-logo-inner">📊</div>
+    </div>
+    <div>
+      <div class="brand-name">Chart<span class="glow">Mind</span></div>
+      <div class="brand-tag">AI Analyzer v3.0</div>
+    </div>
+  </div>
+
+  <div class="header-divider"></div>
+
+  <nav class="nav">
+    <button class="nav-btn on">Analyzer</button>
+    <button class="nav-btn">History</button>
+    <button class="nav-btn">Guide</button>
+  </nav>
+
+  <div class="header-right">
+    <div class="hpill live">
+      <div class="pulse-dot"></div>
+      AI Online
+    </div>
+    <div class="hpill">claude-sonnet-4</div>
+    <div id="clock" class="hpill">--:--:--</div>
+  </div>
+</header>
+
+<!-- ══════════ APP LAYOUT ══════════ -->
+<div class="app">
+
+  <!-- ══ LEFT SIDEBAR ══ -->
+  <div class="sidebar-l">
+
+    <!-- Upload -->
+    <div class="sb-section">
+      <div class="sb-label"><div class="sb-label-dot"></div>Chart Input</div>
+
+      <!-- Upload Zone -->
+      <div class="upload-zone" id="uploadZone" onclick="document.getElementById('fileIn').click()">
+        <div class="uz-icon-wrap">
+          <div class="uz-ring"></div>
+          <div class="uz-ring-2"></div>
+          <span class="uz-icon">📸</span>
+        </div>
+        <div class="uz-title">Drop Screenshot Chart</div>
+        <div class="uz-sub">Drag & drop, klik, atau paste dari clipboard</div>
+        <div class="uz-hint">
+          <span class="kbd">Ctrl+V</span> Paste screenshot langsung
+        </div>
+        <button class="btn-upload" onclick="event.stopPropagation();document.getElementById('fileIn').click()">
+          <span>📁</span> Pilih File
+        </button>
+      </div>
+      <input type="file" id="fileIn" accept="image/*" style="display:none" onchange="onFileSelect(event)">
+
+      <!-- Image Preview (hidden by default) -->
+      <div class="img-preview-wrap" id="imgPreviewWrap">
+        <div class="img-preview-header">
+          <div class="iph-info">
+            <div class="iph-dot"></div>
+            <span class="iph-name" id="imgFilename">chart.png</span>
+            <span style="font-size:0.6rem;color:var(--t4)" id="imgSize"></span>
+          </div>
+          <button class="btn-remove" id="btnRemove" onclick="removeImage()">
+            <span class="rm-icon">🗑️</span> Hapus
+          </button>
+        </div>
+        <img id="imgThumb" class="img-preview-thumb" alt="Chart preview">
+        <div class="img-preview-footer">
+          <div class="ipf-status">
+            <div class="ipf-status-dot"></div>
+            Siap dianalisa
+          </div>
+          <div class="ipf-size" id="imgDims">—</div>
+        </div>
+        <button class="btn-change" onclick="document.getElementById('fileIn').click()">
+          🔄 Ganti Foto
+        </button>
+      </div>
+    </div>
+
+    <!-- Config -->
+    <div class="sb-section">
+      <div class="sb-label"><div class="sb-label-dot"></div>Konfigurasi</div>
+      <div class="field">
+        <div class="field-label">Jenis Aset</div>
+        <select id="assetType">
+          <option value="auto">🤖 Auto Detect</option>
+          <option value="crypto">₿ Cryptocurrency</option>
+          <option value="stock">📈 Saham / Stock</option>
+          <option value="forex">💱 Forex</option>
+          <option value="commodity">🥇 Commodity</option>
+          <option value="index">📉 Market Index</option>
+        </select>
+      </div>
+      <div class="field">
+        <div class="field-label">Timeframe</div>
+        <div class="tf-grid">
+          <button class="tf-btn" onclick="setTf(this,'1m')">1M</button>
+          <button class="tf-btn" onclick="setTf(this,'5m')">5M</button>
+          <button class="tf-btn" onclick="setTf(this,'15m')">15M</button>
+          <button class="tf-btn" onclick="setTf(this,'1h')">1H</button>
+          <button class="tf-btn on" onclick="setTf(this,'4h')">4H</button>
+          <button class="tf-btn" onclick="setTf(this,'1d')">1D</button>
+          <button class="tf-btn" onclick="setTf(this,'1w')">1W</button>
+        </div>
+      </div>
+      <div class="field">
+        <div class="field-label">Mode Analisa</div>
+        <select id="aMode">
+          <option value="comprehensive">🔬 Komprehensif</option>
+          <option value="scalping">⚡ Scalping</option>
+          <option value="swing">🌊 Swing Trading</option>
+          <option value="position">📌 Position Trading</option>
+          <option value="technical">📐 Technical Only</option>
+        </select>
+      </div>
+      <div class="field">
+        <div class="field-label">Simbol <span>(opsional)</span></div>
+        <input type="text" id="symIn" placeholder="BTC/USDT, BBCA, AAPL...">
+      </div>
+    </div>
+
+    <!-- Indicators -->
+    <div class="sb-section">
+      <div class="sb-label"><div class="sb-label-dot"></div>Indikator</div>
+      <div class="ind-grid">
+        <label class="ind-chip on" onclick="tInd(this)"><input type="checkbox" checked><div class="ind-dot"></div>RSI</label>
+        <label class="ind-chip on" onclick="tInd(this)"><input type="checkbox" checked><div class="ind-dot"></div>MACD</label>
+        <label class="ind-chip on" onclick="tInd(this)"><input type="checkbox" checked><div class="ind-dot"></div>EMA</label>
+        <label class="ind-chip on" onclick="tInd(this)"><input type="checkbox" checked><div class="ind-dot"></div>Volume</label>
+        <label class="ind-chip" onclick="tInd(this)"><input type="checkbox"><div class="ind-dot"></div>Bollinger</label>
+        <label class="ind-chip" onclick="tInd(this)"><input type="checkbox"><div class="ind-dot"></div>Fibonacci</label>
+        <label class="ind-chip" onclick="tInd(this)"><input type="checkbox"><div class="ind-dot"></div>S/R Level</label>
+        <label class="ind-chip" onclick="tInd(this)"><input type="checkbox"><div class="ind-dot"></div>Ichimoku</label>
+        <label class="ind-chip" onclick="tInd(this)"><input type="checkbox"><div class="ind-dot"></div>Stoch RSI</label>
+        <label class="ind-chip" onclick="tInd(this)"><input type="checkbox"><div class="ind-dot"></div>ATR</label>
+      </div>
+    </div>
+
+    <!-- History -->
+    <div class="sb-section" style="flex:1;overflow:hidden;">
+      <div class="sb-label"><div class="sb-label-dot"></div>Riwayat</div>
+      <div class="hist-list" id="histList">
+        <div style="text-align:center;padding:14px;color:var(--t4);font-size:0.68rem;font-family:var(--mono)">
+          Belum ada riwayat
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /sidebar-l -->
+
+  <!-- ══ CENTER ══ -->
+  <div class="center-col">
+
+    <!-- Toolbar -->
+    <div class="toolbar">
+      <div class="sym-pill">
+        <span class="sym-pill-label">SYM</span>
+        <input class="sym-pill-val" id="symDisp" placeholder="——" readonly>
+      </div>
+      <div class="tb-sep"></div>
+      <button class="tb-btn" onclick="doZoom(0.25)">🔍 +</button>
+      <button class="tb-btn" onclick="doZoom(-0.25)">🔍 −</button>
+      <button class="tb-btn" onclick="doResetZoom()">⟳ Reset</button>
+      <div class="tb-sep"></div>
+      <button class="tb-btn accent" id="btnCopy" style="display:none" onclick="doCopy()">📋 Copy</button>
+      <button class="tb-btn accent" id="btnExport" style="display:none" onclick="doExport()">📤 Export</button>
+      <div class="tb-spacer"></div>
+      <button class="btn-analyze" id="btnAnalyze" onclick="doAnalyze()" disabled>
+        <span>🧠 Analisa Sekarang</span>
+      </button>
+    </div>
+
+    <!-- Chart View -->
+    <div class="chart-view" id="chartView">
+      <div class="empty-state" id="emptyState">
+        <div class="es-visual">
+          <div class="es-circle"></div>
+          <div class="es-circle-2"></div>
+          <div class="es-circle-3"></div>
+          <div class="es-icon">📈</div>
+        </div>
+        <div class="es-title">Upload Chart Screenshot</div>
+        <div class="es-sub">Upload screenshot chart saham atau crypto dan biarkan AI menganalisa secara mendalam</div>
+        <div class="es-pills">
+          <div class="es-pill"><span class="ep-k">Drag</span> Drop file ke sini</div>
+          <div class="es-pill"><span class="ep-k">Ctrl+V</span> Paste screenshot</div>
+          <div class="es-pill"><span class="ep-k">Ctrl+↵</span> Analisa cepat</div>
+        </div>
+      </div>
+      <img id="chartImg" alt="Chart">
+      <div class="zoom-badge" id="zoomBadge">100%</div>
+    </div>
+
+    <!-- Result Panel -->
+    <div class="result-panel">
+      <div class="rt-tabs">
+        <div class="rt-tab on" onclick="setTab(this,'summary')">📋 Summary</div>
+        <div class="rt-tab" onclick="setTab(this,'detail')">🔬 Detail</div>
+        <div class="rt-tab" onclick="setTab(this,'strategy')">🎯 Strategy</div>
+        <div class="rt-tab" onclick="setTab(this,'risk')">⚠️ Risk</div>
+        <div class="rt-tab" onclick="setTab(this,'raw')">💬 Raw AI</div>
+        <div class="rt-tab-spacer"></div>
+        <div style="display:flex;align-items:center;padding:0 4px;font-size:0.62rem;font-family:var(--mono);color:var(--t4)" id="rtTimestamp"></div>
+      </div>
+
+      <div class="progress-wrap" id="progWrap">
+        <div class="pw-row">
+          <span id="progLabel">Menganalisa...</span>
+          <span id="progPct">0%</span>
+        </div>
+        <div class="pw-track"><div class="pw-fill" id="progFill"></div></div>
+      </div>
+
+      <div class="rt-content on" id="tab-summary"><div class="rt-empty"><div class="rt-empty-icon">🔮</div>Upload chart &amp; klik Analisa untuk hasil</div></div>
+      <div class="rt-content" id="tab-detail"><div class="rt-empty"><div class="rt-empty-icon">📊</div>Analisa detail akan tampil di sini</div></div>
+      <div class="rt-content" id="tab-strategy"><div class="rt-empty"><div class="rt-empty-icon">🎯</div>Strategi trading akan tampil di sini</div></div>
+      <div class="rt-content" id="tab-risk"><div class="rt-empty"><div class="rt-empty-icon">⚠️</div>Manajemen risiko akan tampil di sini</div></div>
+      <div class="rt-content" id="tab-raw"><div class="rt-empty"><div class="rt-empty-icon">💬</div>Raw AI response akan tampil di sini</div></div>
+    </div>
+
+  </div><!-- /center-col -->
+
+  <!-- ══ RIGHT SIDEBAR ══ -->
+  <div class="sidebar-r">
+
+    <!-- Signal Card -->
+    <div class="sig-card" id="sigCard">
+      <div class="sig-card-glow"></div>
+      <div class="sig-card-line"></div>
+      <div class="sc-top">
+        <span class="sc-lbl">// SIGNAL UTAMA</span>
+        <span class="sig-badge sb-n" id="mainSig">- - -</span>
+      </div>
+      <div class="conf-row">
+        <div class="conf-head">
+          <span>Confidence Level</span>
+          <span class="conf-val" id="confVal">—</span>
+        </div>
+        <div class="conf-track">
+          <div class="conf-fill" id="confFill"></div>
+        </div>
+      </div>
+      <div class="price-grid">
+        <div class="pg-row"><span class="pg-lbl">🎯 Entry Zone</span><span class="pg-val cv-entry" id="pEntry">—</span></div>
+        <div class="pg-row"><span class="pg-lbl">✅ Take Profit</span><span class="pg-val cv-tp" id="pTP">—</span></div>
+        <div class="pg-row"><span class="pg-lbl">🛑 Stop Loss</span><span class="pg-val cv-sl" id="pSL">—</span></div>
+        <div class="pg-row"><span class="pg-lbl">⚖️ R/R Ratio</span><span class="pg-val cv-rr" id="pRR">—</span></div>
+      </div>
+    </div>
+
+    <!-- Metrics -->
+    <div class="metrics-grid">
+      <div class="mc"><div class="mc-name">Trend</div><div class="mc-val" id="mTrend">—</div></div>
+      <div class="mc"><div class="mc-name">Momentum</div><div class="mc-val" id="mMom">—</div></div>
+      <div class="mc"><div class="mc-name">Volume</div><div class="mc-val" id="mVol">—</div></div>
+      <div class="mc"><div class="mc-name">Volatility</div><div class="mc-val" id="mVlty">—</div></div>
+    </div>
+
+    <!-- Patterns -->
+    <div class="side-sec">
+      <div class="ssec-title">Pola Terdeteksi</div>
+      <div class="pat-list" id="patList">
+        <div style="text-align:center;padding:10px;color:var(--t4);font-size:0.68rem;font-family:var(--mono)">—</div>
+      </div>
+    </div>
+
+    <!-- Risk Gauge -->
+    <div class="risk-box">
+      <div class="ssec-title">Risk Level</div>
+      <div class="rb-label" id="rbLabel">—</div>
+      <div class="rb-track"><div class="rb-fill" id="rbFill"></div></div>
+      <div class="rb-scale"><span>LOW</span><span>MED</span><span>HIGH</span></div>
+    </div>
+
+    <!-- S/R Levels -->
+    <div class="sr-grid">
+      <div class="sr-box">
+        <div class="sr-title sup">▲ Support</div>
+        <div class="sr-levels" id="srSup"><span class="sr-lev">—</span></div>
+      </div>
+      <div class="sr-box">
+        <div class="sr-title res">▼ Resistance</div>
+        <div class="sr-levels" id="srRes"><span class="sr-lev">—</span></div>
+      </div>
+    </div>
+
+    <!-- Divergence box -->
+    <div class="side-sec">
+      <div class="ssec-title">Divergence</div>
+      <div id="divBox" style="background:var(--card);border:1px solid var(--line);border-radius:7px;padding:8px 10px;font-size:0.7rem;font-family:var(--mono);color:var(--t3);line-height:1.5">—</div>
+    </div>
+
+    <!-- Disclaimer -->
+    <div class="disc-box">
+      ⚠️ Bukan saran keuangan. Lakukan riset mandiri. Trading mengandung risiko kehilangan modal.
+    </div>
+
+  </div><!-- /sidebar-r -->
+
+</div><!-- /app -->
+
+<div id="toasts"></div>
+
+<script>
+/* ═══════════════════════════════════════════════
+   STATE
+═══════════════════════════════════════════════ */
+let imgData = null, imgFile = null;
+let tf = '4h', busy = false, zoomLv = 1;
+let history = [], progTimer = null;
+
+/* ═══════════════════════════════════════════════
+   CLOCK
+═══════════════════════════════════════════════ */
+function updateClock() {
+  const now = new Date();
+  document.getElementById('clock').textContent =
+    now.toLocaleTimeString('id-ID', {hour:'2-digit', minute:'2-digit', second:'2-digit'});
+}
+setInterval(updateClock, 1000);
+updateClock();
+
+/* ═══════════════════════════════════════════════
+   DRAG & DROP
+═══════════════════════════════════════════════ */
+const uz = document.getElementById('uploadZone');
+uz.addEventListener('dragover', e => { e.preventDefault(); uz.classList.add('drag-over'); });
+uz.addEventListener('dragleave', () => uz.classList.remove('drag-over'));
+uz.addEventListener('drop', e => {
+  e.preventDefault(); uz.classList.remove('drag-over');
+  const f = e.dataTransfer.files[0];
+  if (f && f.type.startsWith('image/')) loadFile(f);
+  else toast('❌', 'Hanya file gambar (PNG, JPG, WebP)', 'error');
+});
+
+/* ═══════════════════════════════════════════════
+   CLIPBOARD PASTE
+═══════════════════════════════════════════════ */
+document.addEventListener('paste', e => {
+  for (const item of (e.clipboardData?.items || [])) {
+    if (item.type.startsWith('image/')) {
+      loadFile(item.getAsFile());
+      toast('📋', 'Screenshot di-paste dari clipboard!', 'success');
+      return;
+    }
+  }
+});
+
+/* ═══════════════════════════════════════════════
+   FILE HANDLING
+═══════════════════════════════════════════════ */
+function onFileSelect(e) {
+  if (e.target.files[0]) loadFile(e.target.files[0]);
+  e.target.value = ''; // reset so same file can be selected again
+}
+
+function loadFile(f) {
+  imgFile = f;
+  const rd = new FileReader();
+  rd.onload = e => {
+    imgData = e.target.result;
+    showImageInCenter(imgData);
+    showPreviewInSidebar(f, imgData);
+    document.getElementById('btnAnalyze').disabled = false;
+    const sym = document.getElementById('symIn').value;
+    document.getElementById('symDisp').value = sym || f.name.replace(/\.[^.]+$/, '').toUpperCase().slice(0, 14);
+    toast('✅', 'Chart berhasil dimuat — siap dianalisa!', 'success');
+  };
+  rd.readAsDataURL(f);
+}
+
+function showImageInCenter(src) {
+  document.getElementById('emptyState').style.display = 'none';
+  const img = document.getElementById('chartImg');
+  img.src = src;
+  img.style.display = 'block';
+  zoomLv = 1;
+  img.style.transform = 'scale(1)';
+}
+
+function showPreviewInSidebar(f, src) {
+  // Hide upload zone, show preview
+  uz.style.display = 'none';
+  const wrap = document.getElementById('imgPreviewWrap');
+  wrap.classList.add('show');
+
+  // File info
+  document.getElementById('imgFilename').textContent = f.name;
+  document.getElementById('imgSize').textContent = formatBytes(f.size);
+  document.getElementById('imgThumb').src = src;
+
+  // Get image dimensions
+  const tmpImg = new Image();
+  tmpImg.onload = () => {
+    document.getElementById('imgDims').textContent = `${tmpImg.width} × ${tmpImg.height}`;
+  };
+  tmpImg.src = src;
+}
+
+function formatBytes(b) {
+  if (b < 1024) return b + ' B';
+  if (b < 1024 * 1024) return (b / 1024).toFixed(1) + ' KB';
+  return (b / (1024 * 1024)).toFixed(1) + ' MB';
+}
+
+/* ─── REMOVE IMAGE ─── */
+function removeImage() {
+  // Confirm
+  if (!confirm('Hapus foto ini? Analisa akan direset.')) return;
+
+  imgData = null;
+  imgFile = null;
+
+  // Hide preview, show upload zone
+  document.getElementById('imgPreviewWrap').classList.remove('show');
+  uz.style.display = 'block';
+
+  // Hide chart image, show empty state
+  const img = document.getElementById('chartImg');
+  img.style.display = 'none';
+  img.src = '';
+  document.getElementById('emptyState').style.display = 'block';
+
+  // Reset button & symbol
+  document.getElementById('btnAnalyze').disabled = true;
+  document.getElementById('symDisp').value = '';
+  document.getElementById('btnCopy').style.display = 'none';
+  document.getElementById('btnExport').style.display = 'none';
+
+  // Reset result panels
+  resetAll();
+  toast('🗑️', 'Foto berhasil dihapus', 'success');
+}
+
+/* ═══════════════════════════════════════════════
+   ZOOM
+═══════════════════════════════════════════════ */
+let zoomTimeout;
+function doZoom(d) {
+  zoomLv = Math.min(Math.max(zoomLv + d, 0.3), 4);
+  applyZoom();
+}
+function doResetZoom() { zoomLv = 1; applyZoom(); }
+function applyZoom() {
+  const img = document.getElementById('chartImg');
+  img.style.transform = `scale(${zoomLv})`;
+  const badge = document.getElementById('zoomBadge');
+  badge.textContent = Math.round(zoomLv * 100) + '%';
+  badge.classList.add('show');
+  clearTimeout(zoomTimeout);
+  zoomTimeout = setTimeout(() => badge.classList.remove('show'), 1500);
+}
+
+// Mouse wheel zoom
+document.getElementById('chartView').addEventListener('wheel', e => {
+  if (!imgData) return;
+  e.preventDefault();
+  doZoom(e.deltaY < 0 ? 0.1 : -0.1);
+}, { passive: false });
+
+/* ═══════════════════════════════════════════════
+   UI HELPERS
+═══════════════════════════════════════════════ */
+function setTf(el, v) {
+  document.querySelectorAll('.tf-btn').forEach(b => b.classList.remove('on'));
+  el.classList.add('on'); tf = v;
+}
+function tInd(el) { el.classList.toggle('on'); }
+function setTab(el, id) {
+  document.querySelectorAll('.rt-tab').forEach(t => t.classList.remove('on'));
+  document.querySelectorAll('.rt-content').forEach(c => c.classList.remove('on'));
+  el.classList.add('on');
+  document.getElementById('tab-' + id).classList.add('on');
+}
+
+/* ═══════════════════════════════════════════════
+   TOAST
+═══════════════════════════════════════════════ */
+function toast(icon, msg, type = '') {
+  const c = document.getElementById('toasts');
+  const t = document.createElement('div');
+  t.className = 'toast ' + type;
+  t.innerHTML = `<span class="toast-icon">${icon}</span><span class="toast-msg">${msg}</span>`;
+  c.appendChild(t);
+  setTimeout(() => { t.style.transition = 'opacity 0.4s, transform 0.4s'; t.style.opacity='0'; t.style.transform='translateY(8px) scale(0.95)'; setTimeout(() => t.remove(), 400); }, 3000);
+}
+
+/* ═══════════════════════════════════════════════
+   PROGRESS BAR
+═══════════════════════════════════════════════ */
+function showProg()  { document.getElementById('progWrap').style.display = 'block'; }
+function hideProg()  { document.getElementById('progWrap').style.display = 'none'; clearInterval(progTimer); }
+function animProg(from, to, ms, lbl) {
+  clearInterval(progTimer);
+  if (lbl) document.getElementById('progLabel').textContent = lbl;
+  let cur = from;
+  const step = (to - from) / (ms / 50);
+  progTimer = setInterval(() => {
+    cur += step;
+    if (cur >= to) { cur = to; clearInterval(progTimer); }
+    document.getElementById('progFill').style.width = cur + '%';
+    document.getElementById('progPct').textContent = Math.round(cur) + '%';
+  }, 50);
+}
+
+/* ═══════════════════════════════════════════════
+   BUILD PROMPT
+═══════════════════════════════════════════════ */
+function buildPrompt() {
+  const asset = document.getElementById('assetType').value;
+  const mode  = document.getElementById('aMode').value;
+  const sym   = document.getElementById('symIn').value;
+  const inds  = [...document.querySelectorAll('.ind-chip.on')].map(e => e.textContent.trim()).join(', ');
+
+  return `Kamu adalah analis teknikal profesional senior berpengalaman 20+ tahun.
+${sym ? 'Simbol: ' + sym + '.' : ''} Timeframe: ${tf}. Aset: ${asset === 'auto' ? 'identifikasi otomatis dari chart' : asset}. Mode: ${mode}.
+Indikator relevan: ${inds}.
+
+Analisa chart ini secara mendalam. Kembalikan HANYA JSON valid berikut (tanpa komentar, tanpa backtick markdown):
+
+{
+  "symbol": "nama simbol/aset yang terdeteksi",
+  "asset_type": "crypto/stock/forex/commodity/index",
+  "signal": "BUY/SELL/HOLD",
+  "confidence": 82,
+  "trend": "BULLISH/BEARISH/SIDEWAYS",
+  "momentum": "STRONG/MODERATE/WEAK",
+  "volume_analysis": "HIGH/NORMAL/LOW",
+  "volatility": "HIGH/MEDIUM/LOW",
+  "risk_level": 55,
+  "entry_zone": "harga atau range entry terbaik",
+  "take_profit_1": "target pertama",
+  "take_profit_2": "target kedua",
+  "stop_loss": "level stop loss yang tepat",
+  "risk_reward": "1:2.5",
+  "support_levels": ["level support 1", "level support 2", "level support 3"],
+  "resistance_levels": ["level resistance 1", "level resistance 2"],
+  "patterns": [
+    {"name": "nama pola chart", "type": "bullish/bearish/neutral", "icon": "🕯️"}
+  ],
+  "divergence": "Jelaskan divergence RSI/MACD yang terdeteksi, atau 'Tidak ada divergence terdeteksi'",
+  "summary": "Ringkasan 2-3 kalimat kondisi chart saat ini",
+  "detail_analysis": "Analisa mendalam 4-5 paragraf: price action, candlestick pattern, trend direction, indikator teknikal, volume profile, support resistance",
+  "strategy": "Strategi trading lengkap: timing entry, multiple TP, SL placement, position sizing, trailing stop strategy",
+  "risk_management": "Panduan risk management: % capital at risk, position sizing formula, skenario invalidasi, kapan cut loss, management setelah partial profit",
+  "timeframe_outlook": {
+    "short": "Outlook 1-5 candle ke depan",
+    "medium": "Outlook 10-20 candle ke depan",
+    "long": "Outlook 50+ candle ke depan"
+  },
+  "key_levels": "Semua level harga kritis yang wajib dipantau trader",
+  "bias": "Bias overall market dalam 1-2 kalimat ringkas",
+  "notes": "Warning atau catatan khusus penting untuk trader"
+}`;
+}
+
+/* ═══════════════════════════════════════════════
+   ANALYZE
+═══════════════════════════════════════════════ */
+async function doAnalyze() {
+  if (!imgData || busy) return;
+  busy = true;
+
+  const btn = document.getElementById('btnAnalyze');
+  btn.disabled = true;
+  btn.classList.add('busy');
+  btn.querySelector('span').textContent = '⏳ Menganalisa';
+
+  resetPanels();
+  showProg();
+  animProg(0, 20, 1200, '📤 Mengirim ke AI...');
+
+  setLoadingTabs();
+
+  try {
+    const base64 = imgData.split(',')[1];
+    const mime   = imgData.split(';')[0].split(':')[1];
+
+    animProg(20, 70, 8000, '🧠 AI menganalisa pola teknikal...');
+
+    const resp = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'anthropic-dangerous-direct-browser-access': 'true'
+      },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 2500,
+        messages: [{
+          role: 'user',
+          content: [
+            { type: 'image', source: { type: 'base64', media_type: mime, data: base64 } },
+            { type: 'text', text: buildPrompt() }
+          ]
+        }]
+      })
+    });
+
+    animProg(70, 92, 1500, '⚙️ Memproses hasil...');
+
+    if (!resp.ok) {
+      const err = await resp.json().catch(() => ({}));
+      throw new Error(err?.error?.message || `HTTP ${resp.status}`);
+    }
+
+    const data = await resp.json();
+    const raw  = data.content.map(c => c.text || '').join('\n');
+
+    animProg(92, 100, 400, '✅ Selesai!');
+
+    setTimeout(() => {
+      hideProg();
+      parseAndRender(raw);
+      busy = false;
+      btn.disabled = false;
+      btn.classList.remove('busy');
+      btn.querySelector('span').textContent = '🔁 Analisa Ulang';
+      document.getElementById('btnCopy').style.display = 'inline-flex';
+      document.getElementById('btnExport').style.display = 'inline-flex';
+      document.getElementById('rtTimestamp').textContent = new Date().toLocaleTimeString('id-ID', {hour:'2-digit', minute:'2-digit'});
+      toast('🎉', 'Analisa selesai!', 'success');
+      saveHistory(raw);
+    }, 500);
+
+  } catch (err) {
+    hideProg();
+    busy = false;
+    btn.disabled = false;
+    btn.classList.remove('busy');
+    btn.querySelector('span').textContent = '🧠 Analisa Sekarang';
+
+    const msg = err.message || 'Unknown error';
+    document.getElementById('tab-summary').innerHTML = `
+      <div style="padding:14px;font-family:var(--mono);font-size:0.76rem;line-height:1.7">
+        <div style="color:var(--rose);margin-bottom:10px;font-weight:700">❌ Gagal menganalisa</div>
+        <div style="color:var(--t2);margin-bottom:10px">${escH(msg)}</div>
+        <div style="color:var(--t3);font-size:0.68rem;line-height:1.8">
+          Solusi:<br>
+          • Gunakan melalui <span style="color:var(--cyan)">Claude.ai Artifacts</span><br>
+          • Atau deploy ke web server (Netlify, Vercel, dll)<br>
+          • Jangan buka file HTML langsung dari folder<br>
+          • Periksa koneksi internet
+        </div>
+      </div>`;
+    toast('❌', 'Error: ' + msg.slice(0, 55), 'error');
+  }
+}
+
+/* ═══════════════════════════════════════════════
+   PARSE & RENDER
+═══════════════════════════════════════════════ */
+function parseAndRender(raw) {
+  let d = null;
+  try {
+    const m = raw.match(/\{[\s\S]*\}/);
+    if (m) d = JSON.parse(m[0]);
+  } catch(e) {}
+
+  renderRawTab(raw);
+
+  if (!d) {
+    ['tab-summary','tab-detail','tab-strategy','tab-risk'].forEach(id => {
+      document.getElementById(id).innerHTML = `<div class="rtext" style="white-space:pre-wrap">${escH(raw)}</div>`;
+    });
+    return;
+  }
+
+  renderSignalCard(d);
+  renderMetrics(d);
+  renderPatterns(d);
+  renderSR(d);
+  renderDivergence(d);
+  renderSummaryTab(d);
+  renderDetailTab(d);
+  renderStrategyTab(d);
+  renderRiskTab(d);
+
+  if (d.symbol) document.getElementById('symDisp').value = d.symbol;
+}
+
+function renderSignalCard(d) {
+  const sig  = (d.signal || 'HOLD').toUpperCase();
+  const badge = document.getElementById('mainSig');
+  const card  = document.getElementById('sigCard');
+
+  badge.className = 'sig-badge';
+  card.className  = 'sig-card';
+
+  if (sig === 'BUY')       { badge.classList.add('sb-buy');  card.classList.add('buy'); }
+  else if (sig === 'SELL') { badge.classList.add('sb-sell'); card.classList.add('sell'); }
+  else                     { badge.classList.add('sb-hold'); card.classList.add('hold'); }
+  badge.textContent = sig;
+
+  const conf = parseInt(d.confidence) || 0;
+  document.getElementById('confVal').textContent = conf + '%';
+  setTimeout(() => {
+    const fill = document.getElementById('confFill');
+    fill.style.width = conf + '%';
+    setTimeout(() => fill.classList.add('ready'), 1000);
+  }, 150);
+
+  document.getElementById('pEntry').textContent = d.entry_zone || '—';
+  const tp = [d.take_profit_1, d.take_profit_2].filter(Boolean).join(' → ') || '—';
+  document.getElementById('pTP').textContent = tp;
+  document.getElementById('pSL').textContent = d.stop_loss || '—';
+  document.getElementById('pRR').textContent = d.risk_reward || '—';
+
+  const risk = parseInt(d.risk_level) || 0;
+  document.getElementById('rbLabel').textContent = risk < 35 ? '🟢 Low Risk' : risk < 65 ? '🟡 Medium Risk' : '🔴 High Risk';
+  setTimeout(() => document.getElementById('rbFill').style.width = risk + '%', 200);
+}
+
+function renderMetrics(d) {
+  const set = (id, val, cls) => {
+    const el = document.getElementById(id);
+    el.textContent = val || '—';
+    el.className = 'mc-val ' + (cls || '');
+  };
+  const t = (d.trend || '').toUpperCase();
+  set('mTrend', t, t==='BULLISH'?'bull':t==='BEARISH'?'bear':'warn');
+  const m = (d.momentum || '').toUpperCase();
+  set('mMom', m, m==='STRONG'?'bull':m==='WEAK'?'bear':'warn');
+  const v = (d.volume_analysis || '').toUpperCase();
+  set('mVol', v, v==='HIGH'?'info':v==='LOW'?'bear':'warn');
+  const vl = (d.volatility || '').toUpperCase();
+  set('mVlty', vl, vl==='HIGH'?'bear':vl==='LOW'?'bull':'warn');
+}
+
+function renderPatterns(d) {
+  const list = document.getElementById('patList');
+  const pats = d.patterns || [];
+  if (!pats.length) {
+    list.innerHTML = `<div style="text-align:center;padding:10px;color:var(--t4);font-size:0.68rem;font-family:var(--mono)">Tidak ada pola terdeteksi</div>`;
+    return;
+  }
+  list.innerHTML = pats.map(p => `
+    <div class="pat-item">
+      <span class="pat-ico">${p.icon || '📊'}</span>
+      <span class="pat-name">${p.name}</span>
+      <span class="pat-type ${p.type==='bullish'?'pt-bull':p.type==='bearish'?'pt-bear':'pt-neut'}">${p.type}</span>
+    </div>`).join('');
+}
+
+function renderSR(d) {
+  const s = d.support_levels || [];
+  const r = d.resistance_levels || [];
+  document.getElementById('srSup').innerHTML = s.length ? s.map(l => `<span class="sr-lev">${l}</span>`).join('') : '<span class="sr-lev">—</span>';
+  document.getElementById('srRes').innerHTML = r.length ? r.map(l => `<span class="sr-lev">${l}</span>`).join('') : '<span class="sr-lev">—</span>';
+}
+
+function renderDivergence(d) {
+  const box = document.getElementById('divBox');
+  const div = d.divergence || '—';
+  const isBear = div.toLowerCase().includes('bear') || div.toLowerCase().includes('negatif');
+  const isBull = div.toLowerCase().includes('bull') || div.toLowerCase().includes('positif');
+  box.style.color = isBear ? 'var(--rose)' : isBull ? 'var(--emerald)' : 'var(--t3)';
+  box.textContent = div;
+}
+
+function renderSummaryTab(d) {
+  document.getElementById('tab-summary').innerHTML = `<div class="rtext">
+    <h5><span class="bar"></span>Ringkasan Analisa</h5>
+    <p>${d.summary || '—'}</p>
+    ${d.bias ? `<h5><span class="bar"></span>Market Bias</h5><p class="cyan">${d.bias}</p>` : ''}
+    ${d.key_levels ? `<h5><span class="bar"></span>Key Levels</h5><p>${d.key_levels}</p>` : ''}
+    ${d.timeframe_outlook ? `
+    <h5><span class="bar"></span>Outlook Timeframe</h5>
+    <div class="outlook-cards">
+      <div class="oc"><div class="oc-per">SHORT</div><div class="oc-txt">${d.timeframe_outlook.short||'—'}</div></div>
+      <div class="oc"><div class="oc-per">MEDIUM</div><div class="oc-txt">${d.timeframe_outlook.medium||'—'}</div></div>
+      <div class="oc"><div class="oc-per">LONG</div><div class="oc-txt">${d.timeframe_outlook.long||'—'}</div></div>
+    </div>` : ''}
+    ${d.notes ? `<h5><span class="bar"></span>⚠️ Catatan Penting</h5><p class="amber">${d.notes}</p>` : ''}
+  </div>`;
+}
+
+function renderDetailTab(d) {
+  document.getElementById('tab-detail').innerHTML = `<div class="rtext">
+    <h5><span class="bar"></span>Analisa Teknikal Detail</h5>
+    <p style="white-space:pre-wrap">${d.detail_analysis || '—'}</p>
+  </div>`;
+}
+
+function renderStrategyTab(d) {
+  const rows = [
+    ['🎯 Entry Zone', d.entry_zone, 'cv-entry'],
+    ['✅ Take Profit 1', d.take_profit_1, 'cv-tp'],
+    ['✅ Take Profit 2', d.take_profit_2, 'cv-tp'],
+    ['🛑 Stop Loss', d.stop_loss, 'cv-sl'],
+    ['⚖️ R/R Ratio', d.risk_reward, 'cv-rr'],
+  ].filter(r => r[1]);
+
+  document.getElementById('tab-strategy').innerHTML = `<div class="rtext">
+    <h5><span class="bar"></span>Level Target</h5>
+    ${rows.map(r=>`<div class="irow"><span class="irow-l">${r[0]}</span><span class="irow-v ${r[2]}">${r[1]}</span></div>`).join('')}
+    <h5><span class="bar"></span>Strategi Trading</h5>
+    <p style="white-space:pre-wrap">${d.strategy || '—'}</p>
+  </div>`;
+}
+
+function renderRiskTab(d) {
+  document.getElementById('tab-risk').innerHTML = `<div class="rtext">
+    <h5><span class="bar"></span>Manajemen Risiko</h5>
+    <p style="white-space:pre-wrap">${d.risk_management || '—'}</p>
+  </div>`;
+}
+
+function renderRawTab(raw) {
+  document.getElementById('tab-raw').innerHTML = `<pre style="font-family:var(--mono);font-size:0.68rem;color:var(--t2);white-space:pre-wrap;word-break:break-word;line-height:1.7">${escH(raw)}</pre>`;
+}
+
+/* ═══════════════════════════════════════════════
+   HISTORY
+═══════════════════════════════════════════════ */
+function saveHistory(raw) {
+  let sig = 'HOLD';
+  try { const m = raw.match(/"signal"\s*:\s*"(\w+)"/i); if (m) sig = m[1].toUpperCase(); } catch(e) {}
+  history.unshift({
+    sym: document.getElementById('symDisp').value || 'Unknown',
+    sig, imgSrc: imgData,
+    time: new Date().toLocaleTimeString('id-ID', {hour:'2-digit', minute:'2-digit'})
+  });
+  renderHistory();
+}
+function renderHistory() {
+  const list = document.getElementById('histList');
+  if (!history.length) return;
+  list.innerHTML = history.slice(0, 5).map((h, i) => `
+    <div class="hist-item" onclick="loadHistItem(${i})">
+      <img class="hist-thumb" src="${h.imgSrc}" alt="">
+      <div class="hist-body">
+        <div class="hist-sym">${h.sym}</div>
+        <div class="hist-meta">${h.time}</div>
+      </div>
+      <span class="hist-sig hs-${h.sig.toLowerCase()}">${h.sig}</span>
+    </div>`).join('');
+}
+function loadHistItem(i) {
+  const h = history[i];
+  if (!h) return;
+  imgData = h.imgSrc;
+  showImageInCenter(h.imgSrc);
+  document.getElementById('btnAnalyze').disabled = false;
+  toast('📜', `Memuat chart: ${h.sym}`);
+}
+
+/* ═══════════════════════════════════════════════
+   RESET
+═══════════════════════════════════════════════ */
+function resetPanels() {
+  document.getElementById('mainSig').className = 'sig-badge sb-n';
+  document.getElementById('mainSig').textContent = '- - -';
+  document.getElementById('sigCard').className = 'sig-card';
+  document.getElementById('confVal').textContent = '—';
+  const fill = document.getElementById('confFill');
+  fill.style.width = '0%'; fill.classList.remove('ready');
+  ['pEntry','pTP','pSL','pRR'].forEach(id => document.getElementById(id).textContent = '—');
+  document.getElementById('rbLabel').textContent = '—';
+  document.getElementById('rbFill').style.width = '0%';
+  ['mTrend','mMom','mVol','mVlty'].forEach(id => { const e = document.getElementById(id); e.textContent = '—'; e.className = 'mc-val'; });
+  document.getElementById('patList').innerHTML = `<div class="ldots"><i></i><i></i><i></i></div>`;
+  document.getElementById('srSup').innerHTML = '<span class="sr-lev">...</span>';
+  document.getElementById('srRes').innerHTML = '<span class="sr-lev">...</span>';
+  document.getElementById('divBox').textContent = '—';
+  document.getElementById('divBox').style.color = '';
+}
+
+function resetAll() {
+  resetPanels();
+  ['tab-summary','tab-detail','tab-strategy','tab-risk','tab-raw'].forEach(id => {
+    const c = document.getElementById(id);
+    c.innerHTML = '<div class="rt-empty"><div class="rt-empty-icon">🔮</div>Upload chart untuk mulai analisa</div>';
+  });
+  document.getElementById('rtTimestamp').textContent = '';
+}
+
+function setLoadingTabs() {
+  ['tab-summary','tab-detail','tab-strategy','tab-risk','tab-raw'].forEach(id => {
+    document.getElementById(id).innerHTML = `<div style="padding:12px;font-family:var(--mono);font-size:0.75rem;color:var(--t2)"><div class="ldots"><i></i><i></i><i></i></div>&nbsp; AI sedang menganalisa chart...</div>`;
+  });
+}
+
+/* ═══════════════════════════════════════════════
+   COPY / EXPORT
+═══════════════════════════════════════════════ */
+function doCopy() {
+  const text = ['tab-summary','tab-detail','tab-strategy','tab-risk']
+    .map(id => document.getElementById(id).innerText).join('\n\n');
+  navigator.clipboard.writeText('=== ChartMind AI v3 Analysis ===\n\n' + text)
+    .then(() => toast('📋', 'Hasil analisa disalin!', 'success'))
+    .catch(() => toast('❌', 'Gagal menyalin', 'error'));
+}
+function doExport() { toast('📤', 'Gunakan Ctrl+P untuk print / simpan sebagai PDF'); }
+
+/* ═══════════════════════════════════════════════
+   UTILS
+═══════════════════════════════════════════════ */
+function escH(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+// Keyboard shortcuts
+document.addEventListener('keydown', e => {
+  if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+    if (!document.getElementById('btnAnalyze').disabled) doAnalyze();
+  }
+  if ((e.ctrlKey || e.metaKey) && e.key === 'Delete') {
+    if (imgData) removeImage();
+  }
+});
+
+/* ═══════════════════════════════════════════════
+   INIT
+═══════════════════════════════════════════════ */
+toast('👋', 'ChartMind AI v3 — Upload chart atau Ctrl+V untuk paste');
+</script>
+</body>
+</html>
