@@ -1664,11 +1664,10 @@ async function doAnalyze() {
 
     animProg(20, 70, 8000, '🧠 AI menganalisa pola teknikal...');
 
-    const resp = await fetch('https://api.anthropic.com/v1/messages', {
+    const resp = await fetch('https://anu0.vercel.app/api/analyze', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'anthropic-dangerous-direct-browser-access': 'true'
       },
       body: JSON.stringify({
         model: 'claude-sonnet-4-20250514',
@@ -2000,4 +1999,5 @@ document.addEventListener('keydown', e => {
 toast('👋', 'ChartMind AI v3 — Upload chart atau Ctrl+V untuk paste');
 </script>
 </body>
+
 </html>
